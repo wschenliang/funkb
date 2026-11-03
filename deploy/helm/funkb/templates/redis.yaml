@@ -1,0 +1,45 @@
+{{- if .Values.redis.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "funkb.name" . }}-redis
+spec:
+  ports:
+    - port: 6379
+      targetPort: redis
+  selector:
+    app: {{ include "funkb.name" . }}-redis
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "funkb.name" . }}-redis
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ include "funkb.name" . }}-redis
+  template:
+    metadata:
+      labels:
+        app: {{ include "funkb.name" . }}-redis
+    spec:
+      containers:
+        - name: redis
+          image: {{ .Values.redis.image }}
+          args: ["redis-server", "--appendonly", "yes", "--requirepass", "$(REDIS_PASSWORD)"]
+          ports:
+            - name: redis
+              containerPort: 6379
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "funkb.name" . }}-auth
+                  key: redis-password
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "redis-cli -a \"$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+            initialDelaySeconds: 5
+            periodSeconds: 10
+{{- end }}

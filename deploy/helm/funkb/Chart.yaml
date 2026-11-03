@@ -1,0 +1,7 @@
+apiVersion: v2
+name: funkb
+description: funKB 知识库平台。包含 platform、AI 接口、入库 worker，以及可选的 PostgreSQL、Redis、Qdrant 和前端。
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.25.0-0"

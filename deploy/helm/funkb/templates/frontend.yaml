@@ -1,0 +1,42 @@
+{{- if .Values.frontend.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "funkb.name" . }}-frontend
+spec:
+  type: {{ .Values.frontend.service.type }}
+  ports:
+    - port: {{ .Values.frontend.service.port }}
+      targetPort: http
+  selector:
+    app: {{ include "funkb.name" . }}-frontend
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "funkb.name" . }}-frontend
+spec:
+  replicas: {{ .Values.frontend.replicas }}
+  selector:
+    matchLabels:
+      app: {{ include "funkb.name" . }}-frontend
+  template:
+    metadata:
+      labels:
+        app: {{ include "funkb.name" . }}-frontend
+    spec:
+      containers:
+        - name: frontend
+          image: {{ .Values.image.frontend }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 80
+          env:
+            - name: APP_HOST
+              value: {{ include "funkb.name" . }}-platform
+            - name: APP_PORT
+              value: {{ .Values.platform.port | quote }}
+            - name: APP_SCHEME
+              value: http
+{{- end }}

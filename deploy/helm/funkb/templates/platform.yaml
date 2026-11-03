@@ -1,0 +1,84 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "funkb.name" . }}-files
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: {{ .Values.files.storage }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "funkb.name" . }}-platform
+spec:
+  ports:
+    - port: {{ .Values.platform.port }}
+      targetPort: http
+  selector:
+    app: {{ include "funkb.name" . }}-platform
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "funkb.name" . }}-platform
+spec:
+  replicas: {{ .Values.platform.replicas }}
+  selector:
+    matchLabels:
+      app: {{ include "funkb.name" . }}-platform
+  template:
+    metadata:
+      labels:
+        app: {{ include "funkb.name" . }}-platform
+    spec:
+      containers:
+        - name: platform
+          image: {{ .Values.image.platform }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.platform.port }}
+          env:
+            - name: SERVER_PORT
+              value: {{ .Values.platform.port | quote }}
+            - name: SPRING_DATASOURCE_URL
+              value: jdbc:postgresql://{{ include "funkb.postgresHost" . }}:{{ .Values.external.postgresPort }}/{{ .Values.postgres.database }}
+            - name: SPRING_DATASOURCE_USERNAME
+              value: {{ .Values.postgres.user | quote }}
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "funkb.name" . }}-auth
+                  key: postgres-password
+            - name: SPRING_DATA_REDIS_HOST
+              value: {{ include "funkb.redisHost" . | quote }}
+            - name: SPRING_DATA_REDIS_PORT
+              value: {{ .Values.external.redisPort | quote }}
+            - name: SPRING_DATA_REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "funkb.name" . }}-auth
+                  key: redis-password
+            - name: FUNKB_AI_BASE_URL
+              value: http://{{ include "funkb.name" . }}-ai:{{ .Values.ai.port }}
+            - name: FUNKB_STORAGE_LOCAL_DIR
+              value: /data/files
+            - name: FUNKB_AUTH_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "funkb.name" . }}-auth
+                  key: jwt-secret
+          volumeMounts:
+            - name: files
+              mountPath: /data/files
+          readinessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 10
+      volumes:
+        - name: files
+          persistentVolumeClaim:
+            claimName: {{ include "funkb.name" . }}-files

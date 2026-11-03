@@ -1,0 +1,57 @@
+nameOverride: ""
+
+image:
+  platform: funkb-platform:0.1.0
+  ai: funkb-ai:0.1.0
+  frontend: funkb-frontend:0.1.0
+  pullPolicy: IfNotPresent
+
+platform:
+  replicas: 1
+  port: 8080
+
+ai:
+  replicas: 1
+  port: 8090
+
+worker:
+  replicas: 1
+
+frontend:
+  enabled: true
+  replicas: 1
+  service:
+    type: ClusterIP
+    port: 80
+
+postgres:
+  enabled: true
+  image: postgres:17
+  storage: 10Gi
+  database: funkb
+  user: funkb
+  password: funkb
+
+redis:
+  enabled: true
+  image: redis:7-alpine
+  password: funkb
+
+qdrant:
+  enabled: true
+  image: qdrant/qdrant:v1.15.5
+  storage: 10Gi
+
+files:
+  storage: 20Gi
+
+auth:
+  # 必须与已有库里 enc:v1 密钥使用的口令一致，否则模型密钥无法解密。
+  jwtSecret: change-me-to-a-long-random-string
+
+external:
+  postgresHost: postgres
+  postgresPort: 5432
+  redisHost: redis
+  redisPort: 6379
+  qdrantUrl: http://qdrant:6333

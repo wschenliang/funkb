@@ -1,0 +1,96 @@
+# 应用镜像。先在本目录启动基础设施：docker-compose up -d
+# 再构建并启动：docker-compose -f docker-compose.app.yml up -d --build
+# 前端镜像单独构建（耗时较长）：docker-compose -f docker-compose.app.yml --profile ui up -d --build frontend
+name: funkb-app
+
+services:
+  platform:
+    build:
+      context: ../platform
+    image: funkb-platform:0.1.0
+    container_name: funkb-platform
+    restart: unless-stopped
+    environment:
+      SERVER_PORT: "8080"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/funkb
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-funkb}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-funkb}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: "6379"
+      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:-funkb}
+      FUNKB_AI_BASE_URL: http://ai:8090
+      FUNKB_STORAGE_LOCAL_DIR: /data/files
+      FUNKB_AUTH_JWT_SECRET: ${FUNKB_AUTH_JWT_SECRET:-funkb-dev-jwt-secret-change-me-32bytes}
+    ports:
+      - "${PLATFORM_PORT:-8088}:8080"
+    volumes:
+      - funkb-files:/data/files
+    networks:
+      - funkb
+
+  ai:
+    build:
+      context: ../ai
+    image: funkb-ai:0.1.0
+    container_name: funkb-ai
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-funkb}:${POSTGRES_PASSWORD:-funkb}@postgres:5432/${POSTGRES_DB:-funkb}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-funkb}
+      QDRANT_URL: http://qdrant:6333
+      FUNKB_STORAGE_LOCAL_DIR: /data/files
+      FUNKB_AUTH_JWT_SECRET: ${FUNKB_AUTH_JWT_SECRET:-funkb-dev-jwt-secret-change-me-32bytes}
+    ports:
+      - "${AI_PORT:-8090}:8090"
+    volumes:
+      - funkb-files:/data/files
+    networks:
+      - funkb
+
+  worker:
+    image: funkb-ai:0.1.0
+    container_name: funkb-worker
+    restart: unless-stopped
+    depends_on:
+      - ai
+    command: ["python", "-m", "funkb_ai.worker"]
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-funkb}:${POSTGRES_PASSWORD:-funkb}@postgres:5432/${POSTGRES_DB:-funkb}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-funkb}
+      QDRANT_URL: http://qdrant:6333
+      FUNKB_STORAGE_LOCAL_DIR: /data/files
+      FUNKB_AUTH_JWT_SECRET: ${FUNKB_AUTH_JWT_SECRET:-funkb-dev-jwt-secret-change-me-32bytes}
+    volumes:
+      - funkb-files:/data/files
+    networks:
+      - funkb
+
+  frontend:
+    profiles: ["ui"]
+    build:
+      context: ../frontend
+    image: funkb-frontend:0.1.0
+    container_name: funkb-frontend
+    restart: unless-stopped
+    depends_on:
+      - platform
+    environment:
+      APP_HOST: platform
+      APP_PORT: "8080"
+      APP_SCHEME: http
+    ports:
+      - "${FRONTEND_PORT:-80}:80"
+    networks:
+      - funkb
+
+volumes:
+  funkb-files:
+
+networks:
+  funkb:
+    external: true
+    name: funkb-net

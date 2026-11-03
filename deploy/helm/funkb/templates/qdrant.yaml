@@ -1,0 +1,56 @@
+{{- if .Values.qdrant.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "funkb.name" . }}-qdrant
+spec:
+  ports:
+    - name: http
+      port: 6333
+      targetPort: http
+    - name: grpc
+      port: 6334
+      targetPort: grpc
+  selector:
+    app: {{ include "funkb.name" . }}-qdrant
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "funkb.name" . }}-qdrant
+spec:
+  serviceName: {{ include "funkb.name" . }}-qdrant
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ include "funkb.name" . }}-qdrant
+  template:
+    metadata:
+      labels:
+        app: {{ include "funkb.name" . }}-qdrant
+    spec:
+      containers:
+        - name: qdrant
+          image: {{ .Values.qdrant.image }}
+          ports:
+            - name: http
+              containerPort: 6333
+            - name: grpc
+              containerPort: 6334
+          volumeMounts:
+            - name: data
+              mountPath: /qdrant/storage
+          readinessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: {{ .Values.qdrant.storage }}
+{{- end }}

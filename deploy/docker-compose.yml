@@ -1,0 +1,89 @@
+name: funkb
+
+services:
+  postgres:
+    image: postgres:17
+    container_name: funkb-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-funkb}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-funkb}
+      POSTGRES_DB: ${POSTGRES_DB:-funkb}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - funkb-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-funkb} -d ${POSTGRES_DB:-funkb}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - funkb
+
+  qdrant:
+    image: qdrant/qdrant:v1.15.5
+    container_name: funkb-qdrant
+    restart: unless-stopped
+    ports:
+      - "${QDRANT_HTTP_PORT:-6333}:6333"
+      - "${QDRANT_GRPC_PORT:-6334}:6334"
+    volumes:
+      - funkb-qdrant:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/6333'"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - funkb
+
+  redis:
+    image: redis:7-alpine
+    container_name: funkb-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:-funkb}"]
+    ports:
+      # 宿主机 6379 常被本机 Redis 占用，默认映射到 6380。容器内仍是 6379。
+      - "${REDIS_PORT:-6380}:6379"
+    volumes:
+      - funkb-redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-funkb}", "--no-auth-warning", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - funkb
+
+  minio:
+    profiles: ["storage"]
+    image: quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z
+    container_name: funkb-minio
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-funkb}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-funkb-minio}
+    ports:
+      - "${MINIO_API_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - funkb-minio:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - funkb
+
+volumes:
+  funkb-postgres:
+  funkb-qdrant:
+  funkb-redis:
+  funkb-minio:
+
+networks:
+  funkb:
+    name: funkb-net

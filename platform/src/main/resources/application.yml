@@ -1,0 +1,43 @@
+server:
+  # 本机 8080 已被其他服务占用，开发期使用 8088。
+  port: 8088
+
+spring:
+  application:
+    name: funkb-platform
+  mvc:
+    async:
+      request-timeout: 600000
+  datasource:
+    url: jdbc:postgresql://localhost:5432/funkb
+    username: funkb
+    password: funkb
+    hikari:
+      connection-timeout: 3000
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  data:
+    redis:
+      host: localhost
+      port: 6380
+      password: funkb
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 52MB
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+    default-property-inclusion: non_null
+
+funkb:
+  storage:
+    local-dir: data/files
+  upload:
+    max-size-mb: 50
+  auth:
+    jwt-secret: funkb-dev-jwt-secret-change-me-32bytes
+    access-token-hours: 24
+    refresh-token-days: 7
+  ai:
+    base-url: http://localhost:8090

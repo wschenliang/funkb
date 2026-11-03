@@ -1,0 +1,22 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*_key
+*_secret
+*.key
+*.crt
+platform/target/
+platform/data/
+ai/.venv/
+**/__pycache__/
+**/*.pyc
+.idea/
+*.iml
+.vscode/
+frontend/node_modules/
+frontend/dist/
+# Upstream reference clone; keep local only.
+WeKnora/

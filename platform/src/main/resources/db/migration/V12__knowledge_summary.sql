@@ -1,0 +1,3 @@
+ALTER TABLE knowledges ADD COLUMN summary_status VARCHAR(32) NOT NULL DEFAULT '';
+
+ALTER TABLE chunks ADD COLUMN metadata JSONB NOT NULL DEFAULT '{}'::jsonb;

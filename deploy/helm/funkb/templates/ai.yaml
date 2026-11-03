@@ -1,0 +1,76 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "funkb.name" . }}-ai
+spec:
+  ports:
+    - port: {{ .Values.ai.port }}
+      targetPort: http
+  selector:
+    app: {{ include "funkb.name" . }}-ai
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "funkb.name" . }}-ai
+spec:
+  replicas: {{ .Values.ai.replicas }}
+  selector:
+    matchLabels:
+      app: {{ include "funkb.name" . }}-ai
+  template:
+    metadata:
+      labels:
+        app: {{ include "funkb.name" . }}-ai
+    spec:
+      containers:
+        - name: ai
+          image: {{ .Values.image.ai }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.ai.port }}
+          env:
+            {{- include "funkb.aiEnv" . | nindent 12 }}
+          volumeMounts:
+            - name: files
+              mountPath: /data/files
+          readinessProbe:
+            httpGet:
+              path: /internal/health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+      volumes:
+        - name: files
+          persistentVolumeClaim:
+            claimName: {{ include "funkb.name" . }}-files
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "funkb.name" . }}-worker
+spec:
+  replicas: {{ .Values.worker.replicas }}
+  selector:
+    matchLabels:
+      app: {{ include "funkb.name" . }}-worker
+  template:
+    metadata:
+      labels:
+        app: {{ include "funkb.name" . }}-worker
+    spec:
+      containers:
+        - name: worker
+          image: {{ .Values.image.ai }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["python", "-m", "funkb_ai.worker"]
+          env:
+            {{- include "funkb.aiEnv" . | nindent 12 }}
+          volumeMounts:
+            - name: files
+              mountPath: /data/files
+      volumes:
+        - name: files
+          persistentVolumeClaim:
+            claimName: {{ include "funkb.name" . }}-files
